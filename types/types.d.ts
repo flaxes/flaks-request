@@ -5,7 +5,7 @@ export interface SearchParamsObject {
 }
 export interface RequestOptions {
     headers?: Record<string, string>;
-    search?: SearchParamsObject;
+    search?: Record<string, string>;
     json?: unknown;
     method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD";
     path: string;

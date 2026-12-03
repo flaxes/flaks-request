@@ -1,14 +1,14 @@
 import { IncomingHttpHeaders, IncomingMessage } from "node:http";
 
-type SearchParamsValue = string | number | boolean | null | undefined | SearchParamsObject | unknown[];
+/* type SearchParamsValue = string | number | boolean | null | undefined | SearchParamsObject | unknown[];
 
 export interface SearchParamsObject {
     [key: string]: SearchParamsValue;
-}
+} */
 
 export interface RequestOptions {
     headers?: Record<string, string>;
-    search?: SearchParamsObject;
+    search?: Record<string, string>;
     json?: unknown;
     method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD";
     path: string;

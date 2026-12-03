@@ -120,10 +120,16 @@ function handleRequest(requestOptions, responseHandler) {
         const isHttps = url.startsWith("https://");
         parsed.port ??= (isHttps ? 443 : 80).toString();
 
+        if (requestOptions.search) {
+            const search = new URLSearchParams(requestOptions.search);
+            if (parsed.search.length) parsed.search += "&";
+
+            parsed.search += search.toString();
+        }
+
         /** @type {https.RequestOptions | http.RequestOptions} */
         const options = {
             ...requestOptions,
-
             protocol: parsed.protocol,
             hostname: parsed.hostname,
             path: parsed.pathname + parsed.search,
