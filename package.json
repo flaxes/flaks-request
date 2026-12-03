@@ -1,6 +1,6 @@
 {
     "name": "flaks-request",
-    "version": "1.0.7",
+    "version": "1.0.8",
     "description": "Lightweight lib for requests",
     "keywords": [
         "flaks",
@@ -19,6 +19,7 @@
     },
     "files": [
         "src/**/*",
+        "types/**/*",
         "index.js",
         "index.d.ts"
     ]
