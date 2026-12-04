@@ -15,9 +15,9 @@ const { buildResponse } = require("../helpers");
  *
  */
 function requestFile(requestOptions, stream) {
-    return handleRequest(requestOptions, (res, resolve, reject) => {
+    return handleRequest(requestOptions, (res, nextOptions, resolve, reject) => {
         pipeline(res, stream)
-            .then(() => resolve(buildResponse(requestOptions, res)))
+            .then(() => resolve(buildResponse(requestOptions, nextOptions, res)))
             .catch(reject);
     });
 }

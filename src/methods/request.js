@@ -1,7 +1,7 @@
 /** @import { RequestOptions, RequestResponse } from '../types' */
 
 const handleRequest = require("../handle-request");
-const { safeParse, buildResponse } = require("../helpers");
+const { safeParse, buildResponse, collectResponse } = require("../helpers");
 
 /**
  *
@@ -10,19 +10,14 @@ const { safeParse, buildResponse } = require("../helpers");
  * @returns {Promise<RequestResponse>}
  */
 async function request(requestOptions) {
-    return handleRequest(requestOptions, (res, resolve, reject) => {
-        /** @type {Buffer[]} */
-        const chunks = [];
+    return handleRequest(requestOptions, (res, nextOptions, resolve, reject) => {
+        collectResponse(res, nextOptions.limit.responseSizeSuccess)
+            .then((text) => {
+                const json = safeParse(text.toString());
 
-        res.on("data", (chunk) => chunks.push(Buffer.from(chunk)));
-        res.on("error", reject);
-
-        res.on("end", () => {
-            const text = Buffer.concat(chunks).toString();
-            const json = safeParse(text);
-
-            resolve(buildResponse(requestOptions, res, true, json.body, json.isJson));
-        });
+                resolve(buildResponse(requestOptions, nextOptions, res, true, json.body, json.isJson));
+            })
+            .catch(reject);
     });
 }
 

@@ -11,10 +11,10 @@ const { buildResponse } = require("../helpers");
  *
  */
 function requestHeaders(requestOptions) {
-    return handleRequest(requestOptions, (res, resolve) => {
+    return handleRequest(requestOptions, (res, nextOptions, resolve) => {
         res.destroy();
 
-        resolve(buildResponse(requestOptions, res));
+        resolve(buildResponse(requestOptions, nextOptions, res));
     });
 }
 

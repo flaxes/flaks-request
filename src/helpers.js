@@ -1,6 +1,15 @@
 /** @import { JsonValue } from './types' */
-/** @import { RequestOptions, RequestResponse, SearchParamsObject } from './types' */
+/** @import { RequestOptions, RequestResponse, SearchParamsObject, RequestOptionsNext } from './types' */
 const { IncomingMessage } = require("node:http");
+
+const KB = 1024;
+const MB = KB * 1024;
+const GB = MB * 1024;
+const MEMORY_SIZE = {
+    KB,
+    MB,
+    GB,
+};
 
 /**
  * @param {SearchParamsObject} obj
@@ -61,28 +70,74 @@ function resolveUrl(requestOptions) {
         url = `${requestOptions.baseUrl}/${url}`;
     }
 
+    const urlObj = new URL(url);
+
     if (requestOptions.search) {
-        const urlObj = new URL(url);
-
         urlObj.search += buildSearchParams(requestOptions.search, urlObj.searchParams);
-
-        url = urlObj.toString();
     }
 
-    return url;
+    return urlObj;
 }
 
 /**
  *
  * @param {RequestOptions} requestOptions
+ * @param {RequestOptionsNext} nextOptions
  * @param {IncomingMessage} res
  * @param {RequestResponse['body']} [body]
  * @param {RequestResponse['isJson']} [isJson]
  * @param {RequestResponse['verbose']} [verbose]
  * @returns
  */
-function buildResponse(requestOptions, res, success = true, body, isJson, verbose) {
-    return { success, status: res.statusCode ?? -1, headers: res.headers, body, isJson, requestOptions, verbose };
+function buildResponse(requestOptions, nextOptions, res, success = true, body, isJson, verbose) {
+    return {
+        success,
+        status: res.statusCode ?? -1,
+        headers: res.headers,
+        body,
+        isJson,
+        requestOptions,
+        nextOptions,
+        verbose,
+    };
 }
 
-module.exports = { buildSearchParams, safeParse, resolveUrl, buildResponse };
+/**
+ * @param {import('node:http').IncomingMessage} res
+ * @param {number} maxSize
+ * @returns {Promise<Buffer>}
+ */
+function collectResponse(res, maxSize = MEMORY_SIZE.MB) {
+    return new Promise((resolve, reject) => {
+        const contentLength = Number(res.headers["content-length"]);
+
+        if (Number.isFinite(contentLength) && contentLength > maxSize) {
+            res.destroy(new Error("Response size limit exceeded"));
+            return;
+        }
+
+        /** @type {Buffer[]} */
+        const chunks = [];
+
+        let totalSize = 0;
+
+        res.on("data", (chunk) => {
+            totalSize += chunk.length;
+
+            if (totalSize > maxSize) {
+                res.destroy(new Error("Response size limit exceeded"));
+                return;
+            }
+
+            chunks.push(chunk);
+        });
+
+        res.on("end", () => {
+            resolve(Buffer.concat(chunks, totalSize));
+        });
+
+        res.on("error", reject);
+    });
+}
+
+module.exports = { MEMORY_SIZE, buildSearchParams, safeParse, resolveUrl, buildResponse, collectResponse };

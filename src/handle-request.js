@@ -1,66 +1,46 @@
-/** @import { RequestHandler, RequestOptions } from './types' */
+/** @import { RequestHandler, RequestOptions, RequestOptionsNext } from './types' */
 
 const https = require("node:https");
 const http = require("node:http");
-const { resolveUrl, safeParse, buildResponse, buildSearchParams } = require("./helpers");
+const { resolveUrl } = require("./helpers");
+const { handleRequestError, resolveRedirect } = require("./helpers/response.helpers");
+const { prepareBodyData } = require("./helpers/request.helpers");
 
 /**
- *
- * @param {RequestOptions} nextOptions
- * @param {Headers} headers
- */
-function prepareBodyData(nextOptions, headers) {
-    /** @type {string | undefined} */
-    let bodyData;
-
-    const setHeader = (key = "", value = "") => {
-        if (headers.has(key)) return;
-
-        headers.set(key, value);
-    };
-
-    if (nextOptions.body !== undefined) {
-        nextOptions.contentType ??= nextOptions.method !== "GET" ? "json" : "urlencoded";
-
-        if (nextOptions.contentType === "json") {
-            bodyData = JSON.stringify(nextOptions.body);
-            setHeader("Content-Type", "application/json");
-        } else if (nextOptions.contentType === "urlencoded") {
-            bodyData = buildSearchParams(nextOptions.body).toString();
-            setHeader("Content-Type", "application/x-www-form-urlencoded");
-        } else {
-            throw new Error(`Unknown contentType provided - "${nextOptions.contentType}"`);
-        }
-
-        setHeader("Content-Length", Buffer.byteLength(bodyData).toString());
-    }
-}
-
-/**
- *
  * @param {RequestOptions} requestOptions
  * @param {RequestHandler} responseHandler
  */
 function handleRequest(requestOptions, responseHandler) {
     const { timeoutMs = 40e3, maxRedirects = 2 } = requestOptions;
+
     const reqHeaders = new Headers(requestOptions.headers);
-    const nextOptions = { ...requestOptions };
+
+    /** @type {RequestOptionsNext} */
+    const nextOptions = {
+        // Defaults
+        method: "GET",
+        limit: {},
+        // Custom
+        ...requestOptions,
+    };
+
+    nextOptions;
+
     const bodyData = prepareBodyData(nextOptions, reqHeaders);
 
     /** @type {string[]} */
     const redirectUrls = [];
 
-    return doRequest(resolveUrl(requestOptions), 0, { ...requestOptions }, reqHeaders);
+    return doRequest(resolveUrl(requestOptions), 0, nextOptions, reqHeaders, bodyData);
 
     /**
-     *
-     * @param {string} url
+     * @param {URL} url
      * @param {number} redirectCounter
-     * @param {Omit<RequestOptions, 'headers'>} nextOptions
+     * @param {RequestOptionsNext} nextOptions
      * @param {Headers} headers
-     * @returns
+     * @param {string | undefined} bodyData
      */
-    function doRequest(url, redirectCounter = 0, nextOptions, headers) {
+    function doRequest(url, redirectCounter, nextOptions, headers, bodyData) {
         const { promise, reject, resolve } = Promise.withResolvers();
 
         /** @param {http.IncomingMessage} res */
@@ -68,39 +48,19 @@ function handleRequest(requestOptions, responseHandler) {
             const status = res.statusCode ?? 0;
 
             if (redirectCounter) {
-                redirectUrls.push(url);
+                redirectUrls.push(url.href);
             }
 
-            // Follow redirects
-            if ([301, 302, 303, 307, 308].includes(status) && res.headers.location) {
+            const redirect = resolveRedirect(res, url, nextOptions, headers, bodyData);
+
+            if (redirect) {
                 res.resume();
 
                 if (redirectCounter >= maxRedirects) {
                     return reject(new Error("Too many redirects"));
                 }
 
-                const nextUrl = new URL(res.headers.location, url);
-
-                const clearOptions = () => {
-                    nextOptions.method = "GET";
-                    headers.delete("Content-Length");
-                    headers.delete("Content-Type");
-                };
-
-                /**
-                 * Historically:
-                 *
-                 * GET → 301/302 → GET
-                 * HEAD → 301/302 → HEAD
-                 * POST → 301/302 → most clients change to GET
-                 */
-                if (status === 303) {
-                    clearOptions();
-                } else if ((status === 301 || status === 302) && requestOptions.method?.toUpperCase() === "POST") {
-                    clearOptions();
-                }
-
-                doRequest(nextUrl.href, redirectCounter + 1, nextOptions, headers)
+                doRequest(redirect.nextUrl, redirectCounter + 1, nextOptions, headers, redirect.bodyData)
                     .then(resolve)
                     .catch(reject);
 
@@ -108,41 +68,23 @@ function handleRequest(requestOptions, responseHandler) {
             }
 
             if (status < 200 || status >= 300) {
-                /** @type {Buffer[]} */
-                const chunks = [];
-
-                res.on("data", (chunk) => chunks.push(chunk));
-
-                res.on("end", () => {
-                    const text = Buffer.concat(chunks).toString();
-                    const verbose = [`Status:${status}`];
-
-                    if (redirectUrls.length) verbose.push(`\nRedirects:\n${redirectUrls.join("\n")}`);
-                    verbose.push(`\nReq:${JSON.stringify(requestOptions, null, 2)}`);
-                    verbose.push(`\nBody:\n${text}`);
-
-                    const json = safeParse(text);
-                    resolve(buildResponse(requestOptions, res, false, json.body, json.isJson, verbose));
-                });
-
-                res.on("error", reject);
-                return;
+                return handleRequestError(requestOptions, nextOptions, redirectUrls, res, resolve, reject);
             }
 
-            return responseHandler(res, resolve, reject);
+            return responseHandler(res, nextOptions, resolve, reject);
         };
 
         const parsed = new URL(url);
         const isHttps = parsed.protocol === "https:";
-        parsed.port ??= (isHttps ? 443 : 80).toString();
 
         /** @type {https.RequestOptions | http.RequestOptions} */
         const options = {
             ...nextOptions,
+            headers: Object.fromEntries(headers),
             protocol: parsed.protocol,
             hostname: parsed.hostname,
             path: parsed.pathname + parsed.search,
-            port: parsed.port,
+            port: parsed.port || undefined,
         };
 
         // @ts-ignore
@@ -154,7 +96,7 @@ function handleRequest(requestOptions, responseHandler) {
 
         req.on("error", reject);
 
-        if (bodyData !== undefined && nextOptions.method !== "GET") {
+        if (bodyData !== undefined && nextOptions.method !== "GET" && nextOptions.method !== "HEAD") {
             req.write(bodyData);
         }
 

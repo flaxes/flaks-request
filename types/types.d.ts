@@ -11,6 +11,13 @@ interface RequestOptionsBase {
     baseUrl?: string;
     timeoutMs?: number;
     maxRedirects?: number;
+    limit?: {
+        responseSizeSuccess?: number;
+        responseSizeError?: number;
+    };
+    unsafe?: {
+        allowHttpDowngrade?: boolean;
+    };
 }
 interface RequestOptionsJson extends RequestOptionsBase {
     contentType?: "json";
@@ -21,7 +28,8 @@ interface RequestOptionsUrlEncoded extends RequestOptionsBase {
     body?: SearchParamsObject;
 }
 export type RequestOptions = RequestOptionsJson | RequestOptionsUrlEncoded;
-export type RequestHandler = (res: IncomingMessage, resolve: (value: RequestResponse) => void, reject: (err: Error) => void) => void;
+export type RequestOptionsNext = RequestOptions & Required<Pick<RequestOptions, "method" | "limit">>;
+export type RequestHandler = (res: IncomingMessage, nextOptions: RequestOptionsNext, resolve: (value: RequestResponse) => void, reject: (err: Error) => void) => void;
 export type JsonValue = string | number | boolean | null | JsonValue[] | {
     [key: string]: JsonValue;
 };
