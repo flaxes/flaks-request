@@ -1,6 +1,6 @@
 {
     "name": "flaks-request",
-    "version": "1.0.10",
+    "version": "1.0.11",
     "description": "Lightweight lib for requests",
     "keywords": [
         "flaks",

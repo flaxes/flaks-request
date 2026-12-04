@@ -1,29 +1,37 @@
-/** @import { JsonValue, SearchParamsObject } from './types' */
-/** @import { RequestOptions, RequestResponse } from './types' */
+/** @import { JsonValue } from './types' */
+/** @import { RequestOptions, RequestResponse, SearchParamsObject } from './types' */
 const { IncomingMessage } = require("node:http");
 
 /**
- *
  * @param {SearchParamsObject} obj
- * @param {string} prefix
- * @returns
+ * @returns {URLSearchParams}
  */
-function buildSearchParams(obj, prefix = "") {
-    const params = new URLSearchParams();
+function buildSearchParams(obj, params = new URLSearchParams()) {
+    /**
+     * @param {SearchParamsObject} object
+     * @param {string} prefix
+     */
+    function append(object, prefix = "") {
+        for (const [key, value] of Object.entries(object)) {
+            const paramKey = prefix ? `${prefix}[${key}]` : key;
 
-    for (const [key, value] of Object.entries(obj)) {
-        const paramKey = prefix ? `${prefix}[${key}]` : key;
+            if (value == null) continue;
 
-        if (value && typeof value === "object" && !Array.isArray(value)) {
-            const nested = buildSearchParams(value, paramKey);
-
-            for (const [k, v] of nested.entries()) {
-                params.append(k, v);
+            if (typeof value === "object" && !Array.isArray(value)) {
+                append(value, paramKey);
+            } else if (Array.isArray(value)) {
+                for (const item of value) {
+                    if (item != null) {
+                        params.append(paramKey, String(item));
+                    }
+                }
+            } else {
+                params.append(paramKey, String(value));
             }
-        } else if (value != null) {
-            params.append(paramKey, String(value));
         }
     }
+
+    append(obj);
 
     return params;
 }
@@ -54,8 +62,11 @@ function resolveUrl(requestOptions) {
     }
 
     if (requestOptions.search) {
-        const search = buildSearchParams(requestOptions.search);
-        url += `?${search.toString()}`;
+        const urlObj = new URL(url);
+
+        urlObj.search += buildSearchParams(requestOptions.search, urlObj.searchParams);
+
+        url = urlObj.toString();
     }
 
     return url;

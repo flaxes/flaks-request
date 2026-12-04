@@ -5,16 +5,14 @@ declare const _exports: {
     buildResponse: typeof buildResponse;
 };
 export = _exports;
-import type { JsonValue, SearchParamsObject } from './types';
-import type { RequestOptions, RequestResponse } from './types';
+import type { JsonValue } from './types';
+import type { RequestOptions, RequestResponse, SearchParamsObject } from './types';
 import { IncomingMessage } from "node:http";
 /**
- *
  * @param {SearchParamsObject} obj
- * @param {string} prefix
- * @returns
+ * @returns {URLSearchParams}
  */
-declare function buildSearchParams(obj: SearchParamsObject, prefix?: string): import("node:url").URLSearchParams;
+declare function buildSearchParams(obj: SearchParamsObject, params?: import("node:url").URLSearchParams): URLSearchParams;
 declare function safeParse(text?: string): {
     body: JsonValue;
     isJson: boolean;

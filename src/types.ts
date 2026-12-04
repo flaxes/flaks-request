@@ -1,21 +1,32 @@
 import { IncomingHttpHeaders, IncomingMessage } from "node:http";
 
-/* type SearchParamsValue = string | number | boolean | null | undefined | SearchParamsObject | unknown[];
+export type SearchParamsValue = string | number | boolean | null | undefined | SearchParamsObject | SearchParamsValue[];
 
 export interface SearchParamsObject {
     [key: string]: SearchParamsValue;
-} */
+}
 
-export interface RequestOptions {
-    headers?: Record<string, string>;
-    search?: Record<string, string>;
-    json?: unknown;
+interface RequestOptionsBase {
+    headers?: Record<string, string> | Headers;
+    search?: SearchParamsObject;
     method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD";
     path: string;
     baseUrl?: string;
     timeoutMs?: number;
     maxRedirects?: number;
 }
+
+interface RequestOptionsJson extends RequestOptionsBase {
+    contentType?: "json";
+    body?: object;
+}
+
+interface RequestOptionsUrlEncoded extends RequestOptionsBase {
+    contentType: "urlencoded";
+    body?: SearchParamsObject;
+}
+
+export type RequestOptions = RequestOptionsJson | RequestOptionsUrlEncoded;
 
 export type RequestHandler = (
     res: IncomingMessage,
@@ -31,7 +42,7 @@ export interface RequestResponse {
     headers: IncomingHttpHeaders;
     body?: JsonValue;
     isJson?: boolean;
-    requestOptions: RequestOptions;
+    requestOptions: RequestOptionsBase;
 
     verbose?: string[];
 }
