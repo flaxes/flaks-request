@@ -39,7 +39,8 @@ export interface RequestResponse {
     headers: IncomingHttpHeaders;
     body?: JsonValue;
     isJson?: boolean;
-    requestOptions: RequestOptionsBase;
+    requestOptions: RequestOptions;
+    nextOptions: RequestOptionsNext;
     verbose?: string[];
 }
 export {};
