@@ -1,4 +1,4 @@
-/** @import { JsonValue, RequestOptions, RequestResponse, RequestOptionsNext } from '../types' */
+/** @import { JsonValue, RequestOptions, ResponseResult, RequestOptionsNext } from '../types' */
 const { IncomingMessage } = require("node:http");
 const { MEMORY_SIZE } = require("./request.helpers");
 
@@ -108,27 +108,22 @@ function safeParse(text = "") {
  * @param {RequestOptionsNext} nextOptions
  * @param {string[]} redirectUrls
  * @param {import('node:http').IncomingMessage} res
- * @param {(response: RequestResponse) => unknown}
- * @param {(err: Error) => unknown} reject
  * @returns
  */
-function handleRequestError(requestOptions, nextOptions, redirectUrls, res, resolve, reject) {
-    return collectResponse(res, nextOptions.limit.responseSizeError)
-        .then((text) => {
-            const verbose = [`Status:${res.statusCode}`];
+async function handleRequestError(requestOptions, nextOptions, redirectUrls, res) {
+    const text = await collectResponse(res, nextOptions.limit.responseSizeError);
+    const verbose = [`Status:${res.statusCode}`];
 
-            if (redirectUrls.length) {
-                verbose.push(`\nRedirects:\n${redirectUrls.join("\n")}`);
-            }
+    if (redirectUrls.length) {
+        verbose.push(`\nRedirects:\n${redirectUrls.join("\n")}`);
+    }
 
-            verbose.push(`\nReq:${JSON.stringify(requestOptions, null, 2)}`);
-            verbose.push(`\nBody:\n${text}`);
+    verbose.push(`\nReq:${JSON.stringify(requestOptions, null, 2)}`);
+    verbose.push(`\nBody:\n${text}`);
 
-            const json = safeParse(text.toString());
+    const json = safeParse(text.toString());
 
-            resolve(buildResponse(requestOptions, nextOptions, res, false, json.body, json.isJson, verbose));
-        })
-        .catch(reject);
+    return buildResponse(requestOptions, nextOptions, res, false, json.body, json.isJson, verbose);
 }
 
 /**
@@ -136,12 +131,13 @@ function handleRequestError(requestOptions, nextOptions, redirectUrls, res, reso
  * @param {RequestOptions} requestOptions
  * @param {RequestOptionsNext} nextOptions
  * @param {IncomingMessage} res
- * @param {RequestResponse['body']} [body]
- * @param {RequestResponse['isJson']} [isJson]
- * @param {RequestResponse['verbose']} [verbose]
- * @returns {RequestResponse}
+ * @param {boolean} success
+ * @param {ResponseResult['body']} [body]
+ * @param {ResponseResult['isJson']} [isJson]
+ * @param {ResponseResult['verbose']} [verbose]
+ * @returns {ResponseResult}
  */
-function buildResponse(requestOptions, nextOptions, res, success = true, body, isJson, verbose) {
+function buildResponse(requestOptions, nextOptions, res, success = false, body, isJson, verbose) {
     return {
         success,
         status: res.statusCode ?? -1,

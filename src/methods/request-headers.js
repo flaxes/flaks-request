@@ -1,4 +1,4 @@
-/** @import { RequestOptions, RequestResponse } from '../types' */
+/** @import { RequestOptions, ResponseResult } from '../types' */
 
 const handleRequest = require("../handle-request");
 const { buildResponse } = require("../helpers");
@@ -7,15 +7,20 @@ const { buildResponse } = require("../helpers");
  *
  * @param {RequestOptions} requestOptions
  *
- * @returns {Promise<RequestResponse>}
+ * @returns {Promise<ResponseResult>}
  *
  */
-function requestHeaders(requestOptions) {
-    return handleRequest(requestOptions, (res, nextOptions, resolve) => {
-        res.destroy();
+async function requestHeaders(requestOptions) {
+    const messageOrResponse = await handleRequest(requestOptions);
+    if ("success" in messageOrResponse) {
+        return messageOrResponse;
+    }
 
-        resolve(buildResponse(requestOptions, nextOptions, res));
-    });
+    const { res, nextOptions } = messageOrResponse;
+
+    res.destroy();
+
+    return buildResponse(requestOptions, nextOptions, res, true);
 }
 
 module.exports = requestHeaders;

@@ -1,4 +1,4 @@
-/** @import { RequestOptions, RequestResponse } from '../types' */
+/** @import { RequestOptions, ResponseResult } from '../types' */
 
 const { WriteStream } = require("node:fs");
 const { pipeline } = require("node:stream/promises");
@@ -11,15 +11,19 @@ const { buildResponse } = require("../helpers");
  * @param {RequestOptions} requestOptions
  * @param {WriteStream} stream
  *
- * @returns {Promise<RequestResponse>}
+ * @returns {Promise<ResponseResult>}
  *
  */
-function requestFile(requestOptions, stream) {
-    return handleRequest(requestOptions, (res, nextOptions, resolve, reject) => {
-        pipeline(res, stream)
-            .then(() => resolve(buildResponse(requestOptions, nextOptions, res)))
-            .catch(reject);
-    });
+async function requestFile(requestOptions, stream) {
+    const messageOrResponse = await handleRequest(requestOptions);
+    if ("success" in messageOrResponse) {
+        return messageOrResponse;
+    }
+
+    const { res, nextOptions } = messageOrResponse;
+    await pipeline(res, stream);
+
+    return buildResponse(requestOptions, nextOptions, res, true);
 }
 
 module.exports = requestFile;

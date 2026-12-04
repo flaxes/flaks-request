@@ -1,8 +1,10 @@
-/** @import { RequestHandler, RequestOptions, RequestOptionsNext } from './types' */
+/** @import { RequestOptions, RequestOptionsNext, ResponseMessage, ResponseResult } from './types' */
 export = handleRequest;
-import type { RequestHandler, RequestOptions } from './types';
+import type { RequestOptions, ResponseMessage, ResponseResult } from './types';
 /**
  * @param {RequestOptions} requestOptions
- * @param {RequestHandler} responseHandler
+ *
+ * @returns {Promise<ResponseMessage | ResponseResult>}
+ *
  */
-declare function handleRequest(requestOptions: RequestOptions, responseHandler: RequestHandler): Promise<any>;
+declare function handleRequest(requestOptions: RequestOptions): Promise<ResponseMessage | ResponseResult>;

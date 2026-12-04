@@ -1,11 +1,11 @@
-/** @import { RequestOptions, RequestResponse } from '../types' */
+/** @import { RequestOptions, ResponseResult } from '../types' */
 export = requestHeaders;
-import type { RequestOptions, RequestResponse } from '../types';
+import type { RequestOptions, ResponseResult } from '../types';
 /**
  *
  * @param {RequestOptions} requestOptions
  *
- * @returns {Promise<RequestResponse>}
+ * @returns {Promise<ResponseResult>}
  *
  */
-declare function requestHeaders(requestOptions: RequestOptions): Promise<RequestResponse>;
+declare function requestHeaders(requestOptions: RequestOptions): Promise<ResponseResult>;

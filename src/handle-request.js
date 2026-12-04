@@ -1,4 +1,4 @@
-/** @import { RequestHandler, RequestOptions, RequestOptionsNext } from './types' */
+/** @import { RequestOptions, RequestOptionsNext, ResponseMessage, ResponseResult } from './types' */
 
 const https = require("node:https");
 const http = require("node:http");
@@ -8,9 +8,11 @@ const { prepareBodyData } = require("./helpers/request.helpers");
 
 /**
  * @param {RequestOptions} requestOptions
- * @param {RequestHandler} responseHandler
+ *
+ * @returns {Promise<ResponseMessage | ResponseResult>}
+ *
  */
-function handleRequest(requestOptions, responseHandler) {
+function handleRequest(requestOptions) {
     const { timeoutMs = 40e3, maxRedirects = 2 } = requestOptions;
 
     const reqHeaders = new Headers(requestOptions.headers);
@@ -24,27 +26,26 @@ function handleRequest(requestOptions, responseHandler) {
         ...requestOptions,
     };
 
-    nextOptions;
-
-    const bodyData = prepareBodyData(nextOptions, reqHeaders);
+    let bodyData = prepareBodyData(nextOptions, reqHeaders);
 
     /** @type {string[]} */
     const redirectUrls = [];
 
-    return doRequest(resolveUrl(requestOptions), 0, nextOptions, reqHeaders, bodyData);
+    return doRequest(resolveUrl(requestOptions), 0, nextOptions, reqHeaders);
 
     /**
      * @param {URL} url
      * @param {number} redirectCounter
      * @param {RequestOptionsNext} nextOptions
      * @param {Headers} headers
-     * @param {string | undefined} bodyData
+     *
      */
-    function doRequest(url, redirectCounter, nextOptions, headers, bodyData) {
+    function doRequest(url, redirectCounter, nextOptions, headers) {
+        /** @type {PromiseWithResolvers<ResponseMessage | ResponseResult>} */
         const { promise, reject, resolve } = Promise.withResolvers();
 
         /** @param {http.IncomingMessage} res */
-        const cb = (res) => {
+        const handler = (res) => {
             const status = res.statusCode ?? 0;
 
             if (redirectCounter) {
@@ -57,21 +58,32 @@ function handleRequest(requestOptions, responseHandler) {
                 res.resume();
 
                 if (redirectCounter >= maxRedirects) {
-                    return reject(new Error("Too many redirects"));
+                    throw new Error("Too many redirects");
                 }
 
-                doRequest(redirect.nextUrl, redirectCounter + 1, nextOptions, headers, redirect.bodyData)
-                    .then(resolve)
-                    .catch(reject);
+                bodyData = redirect.bodyData;
 
-                return;
+                return doRequest(redirect.nextUrl, redirectCounter + 1, nextOptions, headers);
             }
 
             if (status < 200 || status >= 300) {
-                return handleRequestError(requestOptions, nextOptions, redirectUrls, res, resolve, reject);
+                return handleRequestError(requestOptions, nextOptions, redirectUrls, res);
             }
 
-            return responseHandler(res, nextOptions, resolve, reject);
+            /** @type {ResponseMessage} */
+            const responseMessage = { res, nextOptions, isMessage: true };
+
+            return responseMessage;
+        };
+
+        /** @param {http.IncomingMessage} res */
+        const cb = async (res) => {
+            try {
+                const result = await handler(res);
+                resolve(result);
+            } catch (err) {
+                reject(err);
+            }
         };
 
         const parsed = new URL(url);
@@ -90,9 +102,7 @@ function handleRequest(requestOptions, responseHandler) {
         // @ts-ignore
         const req = isHttps ? https.request(options, cb) : http.request(options, cb);
 
-        req.setTimeout(timeoutMs, () => {
-            req.destroy(new Error("REQUEST_TIMEDOUT"));
-        });
+        req.setTimeout(timeoutMs, () => req.destroy(new Error("REQUEST_TIMEDOUT")));
 
         req.on("error", reject);
 

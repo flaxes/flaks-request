@@ -1,5 +1,5 @@
 /** @import { JsonValue } from './types' */
-/** @import { RequestOptions, RequestResponse, SearchParamsObject, RequestOptionsNext } from './types' */
+/** @import { RequestOptions, ResponseResult, SearchParamsObject, RequestOptionsNext } from './types' */
 const { IncomingMessage } = require("node:http");
 
 const KB = 1024;
@@ -84,12 +84,13 @@ function resolveUrl(requestOptions) {
  * @param {RequestOptions} requestOptions
  * @param {RequestOptionsNext} nextOptions
  * @param {IncomingMessage} res
- * @param {RequestResponse['body']} [body]
- * @param {RequestResponse['isJson']} [isJson]
- * @param {RequestResponse['verbose']} [verbose]
+ * @param {boolean} success
+ * @param {ResponseResult['body']} [body]
+ * @param {ResponseResult['isJson']} [isJson]
+ * @param {ResponseResult['verbose']} [verbose]
  * @returns
  */
-function buildResponse(requestOptions, nextOptions, res, success = true, body, isJson, verbose) {
+function buildResponse(requestOptions, nextOptions, res, success, body, isJson, verbose) {
     return {
         success,
         status: res.statusCode ?? -1,

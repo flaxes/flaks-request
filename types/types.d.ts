@@ -29,12 +29,16 @@ interface RequestOptionsUrlEncoded extends RequestOptionsBase {
 }
 export type RequestOptions = RequestOptionsJson | RequestOptionsUrlEncoded;
 export type RequestOptionsNext = RequestOptions & Required<Pick<RequestOptions, "method" | "limit">>;
-export type RequestHandler = (res: IncomingMessage, nextOptions: RequestOptionsNext, resolve: (value: RequestResponse) => void, reject: (err: Error) => void) => void;
+export type ResponseMessage = {
+    res: IncomingMessage;
+    nextOptions: RequestOptionsNext;
+    isMessage: true;
+};
 export type JsonValue = string | number | boolean | null | JsonValue[] | {
     [key: string]: JsonValue;
 };
-export interface RequestResponse {
-    success?: boolean;
+export interface ResponseResult {
+    success: boolean;
     status: number;
     headers: IncomingHttpHeaders;
     body?: JsonValue;

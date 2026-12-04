@@ -12,7 +12,7 @@ declare const _exports: {
 };
 export = _exports;
 import type { JsonValue } from './types';
-import type { RequestOptions, RequestResponse, SearchParamsObject, RequestOptionsNext } from './types';
+import type { RequestOptions, ResponseResult, SearchParamsObject, RequestOptionsNext } from './types';
 import { IncomingMessage } from "node:http";
 /**
  * @param {SearchParamsObject} obj
@@ -36,12 +36,13 @@ declare function resolveUrl(requestOptions: RequestOptions): import("node:url").
  * @param {RequestOptions} requestOptions
  * @param {RequestOptionsNext} nextOptions
  * @param {IncomingMessage} res
- * @param {RequestResponse['body']} [body]
- * @param {RequestResponse['isJson']} [isJson]
- * @param {RequestResponse['verbose']} [verbose]
+ * @param {boolean} success
+ * @param {ResponseResult['body']} [body]
+ * @param {ResponseResult['isJson']} [isJson]
+ * @param {ResponseResult['verbose']} [verbose]
  * @returns
  */
-declare function buildResponse(requestOptions: RequestOptions, nextOptions: RequestOptionsNext, res: IncomingMessage, success?: boolean, body?: RequestResponse['body'], isJson?: RequestResponse['isJson'], verbose?: RequestResponse['verbose']): {
+declare function buildResponse(requestOptions: RequestOptions, nextOptions: RequestOptionsNext, res: IncomingMessage, success: boolean, body?: ResponseResult['body'], isJson?: ResponseResult['isJson'], verbose?: ResponseResult['verbose']): {
     success: boolean;
     status: number;
     headers: import("node:http").IncomingHttpHeaders;
