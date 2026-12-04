@@ -4,7 +4,7 @@ export interface SearchParamsObject {
     [key: string]: SearchParamsValue;
 }
 interface RequestOptionsBase {
-    headers?: Record<string, string> | Headers;
+    headers?: Record<string, string>;
     search?: SearchParamsObject;
     method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD";
     path: string;
